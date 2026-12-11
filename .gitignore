@@ -1,2 +1,3 @@
-# Output of tools/build-artifact.js
+# Output of tools/build-artifact.js and tools/build-offline.js
 artifact-build/
+offline/

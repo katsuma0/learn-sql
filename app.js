@@ -6,6 +6,7 @@
   const JOB = window.JobTrack;
   const DATA = window.PracticeData;
   const CHART = window.BackcountryChart;
+  const COMPLETE = window.BackcountryComplete;
 
   // The core lessons, each followed by its "On the job" exercises, then the analyst track.
   const LESSONS = CORE.LESSONS.map(lesson => {
@@ -22,6 +23,9 @@
   const main = byId('main');
   const nav = byId('nav');
   const schema = byId('schema');
+  const schemaBody = byId('schema-body');
+  const resizer = byId('schema-resize');
+  const root = document.documentElement;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 
@@ -36,7 +40,8 @@
   const exerciseById = id => EXERCISES.find(e => e.id === id);
 
   // ------------------------------------------------------------------ saved progress
-  const store = { done: {}, drafts: {}, play: '' };
+  // prefs: tables (true or false once the reader has chosen), tablesW and tablesH (panel size), complete (false = no suggestions)
+  const store = { done: {}, drafts: {}, play: '', prefs: {} };
   function loadStore() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
@@ -44,6 +49,7 @@
         Object.assign(store.done, saved.done || {});
         Object.assign(store.drafts, saved.drafts || {});
         if (typeof saved.play === 'string') store.play = saved.play;
+        if (saved.prefs && typeof saved.prefs === 'object') Object.assign(store.prefs, saved.prefs);
       }
     } catch (e) { /* storage unavailable: carry on without it */ }
   }
@@ -161,7 +167,7 @@
       foot = res.truncated ? 'Stopped after the first ' + MAX_ROWS + ' rows' : plural(n, 'row');
       if (n > limit) foot += ', showing the first ' + limit;
     }
-    return '<div class="result"><div class="scroll" tabindex="0" role="region" aria-label="Query result"><table class="grid"><thead>' + head + '</thead><tbody>' + body +
+    return '<div class="result"><div class="scroll" tabindex="0" role="region" aria-label="' + esc(opts.label || 'Query result') + '"><table class="grid"><thead>' + head + '</thead><tbody>' + body +
       '</tbody></table></div><p class="rowcount">' + esc(foot) + '</p></div>';
   }
 
@@ -239,7 +245,9 @@
     });
     html += '</ul><h2 class="nav-group">Reference</h2><div class="nav-block">' + link('playground', 'Playground') + link('cheat-sheet', 'Interview cheat sheet') +
       link('tableau-guide', 'Tableau guide') + link('glossary', 'Finance glossary') + '</div>' +
-      '<button type="button" class="btn quiet" id="reset-progress">Reset my progress</button>';
+      '<h2 class="nav-group">Settings</h2><div class="nav-block nav-settings">' +
+      '<button type="button" class="btn quiet" id="toggle-complete" aria-pressed="' + completeOn() + '">Suggestions while typing: ' + (completeOn() ? 'on' : 'off') + '</button>' +
+      '<button type="button" class="btn quiet" id="reset-progress">Reset my progress</button></div>';
     nav.innerHTML = html;
   }
 
@@ -267,18 +275,18 @@
       });
     }));
 
-    let html = '<div class="schema-head"><h2>Tables</h2><button type="button" class="btn quiet close-drawer" data-close="schema">Close</button></div>' +
-      '<p class="schema-tip">Open a table to see its columns. The ones this lesson uses open by themselves.</p>';
+    let html = '<p class="schema-tip">Open a table for its columns and a few of its rows. The ones this lesson uses open by themselves. Drag the edge of this panel to resize it.</p>';
     DATA.TABLE_GROUPS.forEach(group => {
       html += '<h3 class="schema-group g-' + group.key + '">' + esc(group.title) + '</h3>';
       TABLES.filter(t => t.group === group).forEach(t => {
         html += '<details class="tbl" data-table="' + t.name + '"><summary><code>' + t.name + '</code><span class="pill ' + (t.kind === 'real' ? 'real' : 'made') + '">' + t.kind + '</span>' +
           '<span class="tbl-rows">' + t.rows + '</span></summary><p class="tbl-note">' + esc(t.note) + '</p><ul class="cols">' +
           t.cols.map(c => '<li><code>' + c.name + '</code><span class="col-meta">' + c.type + (c.pk ? ' · key' : '') + (c.fk ? ' · → ' + c.fk : '') + '</span></li>').join('') +
-          '</ul><button type="button" class="btn small" data-peek="' + t.name + '" id="peek-' + t.name + '">Sample rows</button></details>';
+          '</ul><button type="button" class="btn small" data-rows="' + t.name + '" id="rows-' + t.name + '" aria-expanded="false" aria-controls="rowsout-' + t.name + '">Sample rows</button>' +
+          '<div class="tbl-sample" id="rowsout-' + t.name + '" hidden></div></details>';
       });
     });
-    schema.innerHTML = html;
+    schemaBody.innerHTML = html;
   }
 
   function tablesUsedBy(lesson) {
@@ -286,19 +294,109 @@
     return TABLES.filter(t => new RegExp('\\b' + t.name + '\\b').test(text)).map(t => t.name);
   }
 
+  // Opens the tables a page uses. Tables the reader opened by hand stay open from page to page.
+  const keptOpen = new Set();
+  let pageTables = [];
   function openTables(names) {
-    schema.querySelectorAll('details.tbl').forEach(d => { d.open = names.includes(d.dataset.table); });
+    pageTables = names;
+    schema.querySelectorAll('details.tbl').forEach(d => { d.open = names.includes(d.dataset.table) || keptOpen.has(d.dataset.table); });
   }
 
-  function openPeek(name) {
+  const SAMPLE_ROWS = 10;
+  function toggleRows(button) {
+    const name = button.dataset.rows;
     const t = TABLES.find(x => x.name === name);
-    if (!t) return;
-    const res = runStatements(refDb, 'SELECT * FROM ' + name + ' LIMIT 8').results[0];
-    byId('peek-title').textContent = name;
-    byId('peek-body').innerHTML = '<p>' + esc(t.note) + '</p>' + tableHTML(res, { limit: 8, foot: 'First 8 of ' + t.rows + ' rows' });
-    const dlg = byId('peek');
-    if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+    const out = byId('rowsout-' + name);
+    if (!t || !out) return;
+    const show = out.hidden;
+    if (show) {
+      const res = runStatements(refDb, 'SELECT * FROM ' + name + ' LIMIT ' + SAMPLE_ROWS).results[0];
+      out.innerHTML = tableHTML(res, { limit: SAMPLE_ROWS, label: 'First rows of ' + name, foot: t.rows > SAMPLE_ROWS ? 'First ' + SAMPLE_ROWS + ' of ' + t.rows + ' rows' : plural(t.rows, 'row') });
+    } else out.textContent = '';
+    out.hidden = !show;
+    button.setAttribute('aria-expanded', String(show));
+    button.textContent = show ? 'Hide rows' : 'Sample rows';
   }
+
+  // ---- the table panel: docked beside the lesson, down the right side or (narrow screens) along the bottom
+  const narrow = window.matchMedia('(max-width: 820px)');
+  const tablesOpen = () => typeof store.prefs.tables === 'boolean' ? store.prefs.tables : !narrow.matches;
+  const dockedBelow = () => tablesOpen() && narrow.matches;
+
+  function sizeLimits() {
+    if (dockedBelow()) return { min: 130, max: Math.round(window.innerHeight * 0.75) };
+    const navBeside = getComputedStyle(nav).position !== 'fixed';
+    const room = byId('layout').clientWidth - (navBeside ? nav.offsetWidth : 0) - 360;
+    return { min: 240, max: Math.max(240, Math.min(760, room)) };
+  }
+
+  function applyTables() {
+    const open = tablesOpen();
+    root.classList.toggle('tables-open', store.prefs.tables === true);
+    root.classList.toggle('tables-closed', store.prefs.tables === false);
+    byId('toggle-tables').setAttribute('aria-expanded', String(open));
+    schema.dataset.dock = !open ? '' : narrow.matches ? 'bottom' : 'side';
+    const lim = sizeLimits();
+    resizer.setAttribute('aria-orientation', dockedBelow() ? 'horizontal' : 'vertical');
+    resizer.setAttribute('aria-valuemin', String(lim.min));
+    resizer.setAttribute('aria-valuemax', String(lim.max));
+    if (open) resizer.setAttribute('aria-valuenow', String(dockedBelow() ? schema.offsetHeight : schema.offsetWidth));
+  }
+
+  function setTables(open) {
+    store.prefs.tables = open;
+    saveStore();
+    applyTables();
+  }
+
+  function setPanelSize(value) {
+    const below = dockedBelow();
+    const lim = sizeLimits();
+    const size = Math.round(Math.max(lim.min, Math.min(lim.max, value)));
+    root.style.setProperty(below ? '--schema-h' : '--schema-w', size + 'px');
+    store.prefs[below ? 'tablesH' : 'tablesW'] = size;
+    resizer.setAttribute('aria-valuenow', String(size));
+  }
+
+  resizer.addEventListener('pointerdown', event => {
+    if (event.button) return;
+    event.preventDefault();
+    resizer.setPointerCapture(event.pointerId);
+    root.classList.add('resizing');
+    const move = ev => {
+      const box = schema.getBoundingClientRect();
+      setPanelSize(dockedBelow() ? box.bottom - ev.clientY : box.right - ev.clientX);
+    };
+    const stop = () => {
+      resizer.removeEventListener('pointermove', move);
+      resizer.removeEventListener('pointerup', stop);
+      resizer.removeEventListener('pointercancel', stop);
+      root.classList.remove('resizing');
+      saveStore();
+    };
+    resizer.addEventListener('pointermove', move);
+    resizer.addEventListener('pointerup', stop);
+    resizer.addEventListener('pointercancel', stop);
+  });
+  resizer.addEventListener('keydown', event => {
+    const below = dockedBelow();
+    const bigger = below ? 'ArrowUp' : 'ArrowLeft', smaller = below ? 'ArrowDown' : 'ArrowRight';
+    if (event.key !== bigger && event.key !== smaller) return;
+    event.preventDefault();
+    setPanelSize((below ? schema.offsetHeight : schema.offsetWidth) + (event.key === bigger ? 24 : -24));
+    saveStore();
+  });
+  resizer.addEventListener('dblclick', () => {   // back to the size it started with
+    const below = dockedBelow();
+    root.style.removeProperty(below ? '--schema-h' : '--schema-w');
+    delete store.prefs[below ? 'tablesH' : 'tablesW'];
+    saveStore();
+    applyTables();
+  });
+  narrow.addEventListener('change', applyTables);
+  window.addEventListener('resize', () => { if (tablesOpen()) applyTables(); });
+
+  const completeOn = () => store.prefs.complete !== false;
 
   // ------------------------------------------------------------------ views
   const tagClass = tag => /finance/i.test(tag) ? 't-finance' : /raptors/i.test(tag) ? 't-raptors' : /^cars$/i.test(tag) ? 't-cars' : 't-outdoors';
@@ -336,7 +434,7 @@
       '<header class="lesson-head"><p class="eyebrow">Lesson ' + (i + 1) + ' of ' + LESSONS.length + ' · ' + esc(lesson.group) + '</p><h1 tabindex="-1">' + esc(lesson.title) + '</h1></header>' +
       '<div class="prose">' + lesson.body + '</div>' +
       '<h2 class="section-title">Practice</h2>' +
-      '<p class="practice-tip">Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> in the box to run. Column names do not matter. Row order only matters when the question asks for a sort.</p>' +
+      '<p class="practice-tip">Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> in the box to run. As you type, a list of matching names appears: <kbd>Tab</kbd> takes the highlighted one. Column names in your result do not matter. Row order only matters when the question asks for a sort.</p>' +
       lesson.exercises.slice(0, core).map(exerciseHTML).join('') +
       (lesson.jobNote ? '<h2 class="section-title job-title"><span class="tag t-finance" aria-hidden="true"></span>On the job</h2><div class="prose">' + lesson.jobNote + '</div>' +
         lesson.exercises.slice(core).map(exerciseHTML).join('') : '') +
@@ -399,6 +497,7 @@
       '<section><h2 class="section-title">How it works</h2><ol class="steps">' +
       '<li><strong>Read the short lesson.</strong> Each one covers a single idea with an example you can copy.</li>' +
       '<li><strong>Write the query and run it.</strong> Your result is compared with the expected one. Hints, the expected result and the answer are one click away.</li>' +
+      '<li><strong>Keep the tables beside you.</strong> The Tables button at the top docks every table next to the lesson, with its columns and sample rows. As you type, press <kbd>Tab</kbd> to take a suggested keyword, table or column name.</li>' +
       '<li><strong>Do the "On the job" exercises.</strong> Every lesson ends with the same idea on loan and lease data, the kind of tables an analyst at a lender queries.</li>' +
       '</ol><p class="source">Progress and drafts are saved in this browser only. The database runs on SQLite; where PostgreSQL, SQL Server or MySQL differ, the lesson says so.</p></section>' +
 
@@ -477,7 +576,8 @@
 
   function render(keepScroll) {
     const route = currentRoute();
-    document.body.classList.remove('show-nav', 'show-schema');
+    document.body.classList.remove('show-nav');
+    if (COMPLETE) COMPLETE.close();
     renderNav();
     renderProgress();
     if (!SQL) return;
@@ -671,6 +771,14 @@
   });
 
   nav.addEventListener('click', event => {
+    if (event.target.closest('#toggle-complete')) {
+      store.prefs.complete = !completeOn();
+      saveStore();
+      if (COMPLETE) COMPLETE.close();
+      renderNav();
+      byId('toggle-complete').focus();
+      return;
+    }
     const reset = event.target.closest('#reset-progress');
     if (!reset) return;
     if (reset.dataset.armed) {
@@ -685,21 +793,25 @@
   });
 
   schema.addEventListener('click', event => {
-    const peek = event.target.closest('[data-peek]');
-    if (peek) openPeek(peek.dataset.peek);
+    const rows = event.target.closest('[data-rows]');
+    if (rows) return toggleRows(rows);
+    if (event.target.closest('#hide-tables')) { setTables(false); byId('toggle-tables').focus(); return; }
+    // Remember which tables the reader opened or closed by hand.
+    const summary = event.target.closest('summary');
+    const details = summary && summary.parentElement;
+    if (details && details.dataset.table) {
+      if (details.open) keptOpen.delete(details.dataset.table); else keptOpen.add(details.dataset.table);
+    }
   });
 
-  // Drawers for narrow screens.
+  byId('toggle-tables').addEventListener('click', () => setTables(!tablesOpen()));
+
+  // The lesson list is a drawer when there is no room for it beside the lesson.
   document.addEventListener('click', event => {
-    const open = event.target.closest('[data-open]');
-    if (open) { document.body.classList.toggle('show-' + open.dataset.open); document.body.classList.remove(open.dataset.open === 'nav' ? 'show-schema' : 'show-nav'); return; }
-    if (event.target.closest('[data-close]') || event.target.id === 'scrim') document.body.classList.remove('show-nav', 'show-schema');
+    if (event.target.closest('#open-nav')) { document.body.classList.toggle('show-nav'); return; }
+    if (event.target.id === 'scrim') document.body.classList.remove('show-nav');
   });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape') document.body.classList.remove('show-nav', 'show-schema'); });
-
-  const peekDialog = byId('peek');
-  byId('peek-close').addEventListener('click', () => peekDialog.close ? peekDialog.close() : peekDialog.removeAttribute('open'));
-  peekDialog.addEventListener('click', event => { if (event.target === peekDialog && peekDialog.close) peekDialog.close(); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') document.body.classList.remove('show-nav'); });
 
   window.addEventListener('hashchange', () => {
     render();
@@ -713,8 +825,10 @@
   }
 
   loadStore();
+  applyTables();
   renderNav();
   renderProgress();
+  if (COMPLETE) COMPLETE.init({ root: main, tables: () => TABLES, prefer: () => pageTables, enabled: completeOn });
   if (typeof window.initSqlJs !== 'function') {
     fail('The SQL engine did not load. It is a separate file, so this is usually a dropped or blocked connection.');
   } else {
@@ -726,9 +840,10 @@
       refDb = freshDb();
       buildSchema();
       render(true);
+      applyTables();
     }).catch(err => fail(String((err && err.message) || err)));
   }
 
   // Handy in the console, and used by automated checks.
-  window.BackcountrySQL = { pretty, compare, lessons: LESSONS, exercises: EXERCISES };
+  window.BackcountrySQL = { pretty, compare, lessons: LESSONS, exercises: EXERCISES, tables: TABLES };
 })();

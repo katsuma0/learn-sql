@@ -35,7 +35,7 @@ const FONTS_URL = 'https://fonts.googleapis.com/css2'
   + '&family=IBM+Plex+Mono:wght@400;500'
   + '&display=swap';
 
-const COPIED = ['app.js', 'chart.js', 'data.js', 'finance-data.js', 'job-track.js', 'lessons.js', 'raptors-data.js'];
+const COPIED = ['app.js', 'chart.js', 'complete.js', 'data.js', 'finance-data.js', 'job-track.js', 'lessons.js', 'raptors-data.js'];
 
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 

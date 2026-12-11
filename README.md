@@ -7,27 +7,42 @@ plus a guide to Tableau.
 - 22 lessons, 174 exercises. Every answer is checked by running it.
 - Practice data on Ontario parks, camping and fishing, the Toronto Raptors season,
   Toyota and Lexus cars, and a made-up book of car loans and leases.
+- The tables stay docked beside the lesson, with their columns and sample rows.
+- Suggestions while you type: Tab completes keywords, table names and column names.
 - No install and no server. Progress is saved in the browser.
 
 ## Open it
 
-Open `index.html` in a browser. Nothing needs to be built or installed.
+There are three ways to use it outside a chat. All three are the same site.
 
-If you prefer a local server:
+1. **From this folder.** Open `index.html` in a browser. Nothing needs to be built or installed.
+   If you prefer a local server, run `python3 -m http.server 8000` and visit `http://localhost:8000`.
+2. **As a web page.** Turn on GitHub Pages for the repository: Settings, then Pages, then
+   "Deploy from a branch", pick the branch and the `/ (root)` folder, and save. About a minute
+   later the site is at `https://<your-user-name>.github.io/learn-sql/`, and every push updates it.
+3. **As one file.** `node tools/build-offline.js` packs the whole site into
+   `offline/backcountry-sql.html` (about 2 MB). Copy that file anywhere and open it with a double
+   click. It needs no internet connection.
 
-```bash
-python3 -m http.server 8000
-```
-
-Then visit `http://localhost:8000`.
+Each copy keeps its own progress, in the browser you open it with.
 
 ### The hosted copy
 
-`node tools/build-artifact.js` writes a second copy of the site into `artifact-build/`, for
+`node tools/build-artifact.js` writes another copy of the site into `artifact-build/`, for
 publishing as a hosted page. It differs in two ways. The SQL engine comes from a CDN (jsDelivr,
 with unpkg as a backup), pinned to sql.js 1.17.0 and checked against the hash of
 `vendor/sql-asm.js`. The fonts come from Google Fonts. That copy needs an internet connection;
-the copy in this folder does not.
+the other copies do not.
+
+### Working in it
+
+- **Tables** (top right) shows or hides the table list. It sits down the right side, or along the
+  bottom on a narrow screen. Drag its edge to resize it, or focus the edge and use the arrow keys.
+  Open a table for its columns; "Sample rows" shows its first rows in the same panel.
+- **Suggestions** appear as you type in a query box. Tab takes the highlighted one, the arrow keys
+  move through the list, Esc closes it, and Ctrl + Space opens it by hand. They can be switched off
+  under Settings at the bottom of the lesson list.
+- **Ctrl + Enter** runs the query in the box. Enter keeps the indent of the line above.
 
 ## What is in it
 
@@ -85,6 +100,7 @@ PostgreSQL, SQL Server or MySQL differ, the lesson says so.
 | `index.html`, `styles.css` | Page shell and styling |
 | `app.js` | Lesson viewer, query runner, answer checker, reference pages |
 | `chart.js` | Small SVG bar and line charts drawn from a query result |
+| `complete.js` | Suggestions while typing in a query box |
 | `lessons.js` | Lessons 1 to 17 and the cheat sheet |
 | `job-track.js` | On-the-job exercises, lessons 18 to 22, Tableau guide, glossary |
 | `data.js` | Schema and data for parks, camping, fishing and cars; builds the database |
@@ -92,7 +108,8 @@ PostgreSQL, SQL Server or MySQL differ, the lesson says so.
 | `raptors-data.js` | Raptors roster, games and box scores (generated) |
 | `vendor/sql-asm.js` | sql.js 1.17.0, the SQLite engine compiled to JavaScript |
 | `fonts/` | Barlow, Barlow Condensed and IBM Plex Mono |
-| `tools/` | Maintenance scripts (below) |
+| `tools/` | Maintenance and build scripts (below) |
+| `.nojekyll` | Tells GitHub Pages to serve the files as they are |
 
 ## Maintenance
 
@@ -110,10 +127,14 @@ node tools/update-raptors.mjs
 
 The refresh script checks each box score against the final score before it writes anything.
 
-Build the hosted copy after any change:
+Build the hosted copy and the one-file copy after any change:
 
 ```bash
 node tools/build-artifact.js
+```
+
+```bash
+node tools/build-offline.js
 ```
 
 ## Limits worth knowing
