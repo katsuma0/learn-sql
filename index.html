@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backcountry SQL</title>
+<meta name="claude:search" content="An interactive SQL course that runs in the browser, written for a beginner preparing for a business or risk data analyst job in auto finance. You read short lessons, type queries into an editor and have them checked against a practice database of Ontario parks, camping and fishing trips, Toronto Raptors box scores, Toyota and Lexus cars, and made-up car loans and leases. An analyst track covers data checks, portfolio reporting, delinquency, roll rates and vintages, with a Tableau guide and a finance glossary. A lesson list sits on the left, the lesson and exercises in the middle and a table reference on the right. Also a SQL tutorial, SQL practice sandbox and SQL interview prep.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <button type="button" class="bar-btn only-narrow" id="open-nav" data-open="nav">Lessons</button>
+  <a class="brand" href="#start"><span class="blaze" aria-hidden="true"></span>Backcountry SQL</a>
+  <div class="progress-wrap">
+    <span id="progress-text">0 of 0 solved</span>
+    <div class="progress" id="progress" role="progressbar" aria-label="Exercises solved" aria-valuemin="0" aria-valuenow="0" aria-valuemax="0"><div class="progress-fill" id="progress-fill"></div></div>
+  </div>
+  <button type="button" class="bar-btn only-mid" id="open-schema" data-open="schema">Tables</button>
+</header>
+
+<div class="layout">
+  <nav id="nav" aria-label="Lessons"></nav>
+  <main id="main"><p class="loading">Loading the practice database…</p></main>
+  <aside id="schema" aria-label="Table reference"></aside>
+</div>
+<div id="scrim"></div>
+
+<dialog id="peek" aria-labelledby="peek-title">
+  <div class="peek-head">
+    <h2 id="peek-title"></h2>
+    <button type="button" class="btn small" id="peek-close">Close</button>
+  </div>
+  <div id="peek-body"></div>
+</dialog>
+
+<script src="vendor/sql-asm.js"></script>
+<script src="raptors-data.js"></script>
+<script src="finance-data.js"></script>
+<script src="data.js"></script>
+<script src="lessons.js"></script>
+<script src="job-track.js"></script>
+<script src="chart.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
