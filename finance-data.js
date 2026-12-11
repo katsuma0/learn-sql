@@ -338,8 +338,8 @@
   const GROUP = {
     title: 'Auto finance: loans and leases', key: 'finance',
     tables: [
-      ['dealers', 'made up', 'Toyota and Lexus dealers that send in credit applications.'],
-      ['customers', 'made up', 'People who applied for financing. city is typed in by hand, so it is not always tidy.'],
+      ['dealers', 'made up', 'Invented Toyota and Lexus dealers that send in credit applications. Any match with a real dealership is a coincidence.'],
+      ['customers', 'made up', 'Invented people who applied for financing. city is typed in by hand, so it is not always tidy.'],
       ['applications', 'made up', 'One row per credit application. decision is approved, declined or withdrawn.'],
       ['contracts', 'made up', 'Loans and leases that were signed. status is active, closed or charged_off. apr is a yearly percentage.'],
       ['payments', 'made up', 'One row per monthly instalment due by Nov 30, 2026. paid_on is NULL while it is unpaid.'],
