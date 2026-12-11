@@ -21,6 +21,14 @@ python3 -m http.server 8000
 
 Then visit `http://localhost:8000`.
 
+### The hosted copy
+
+`node tools/build-artifact.js` writes a second copy of the site into `artifact-build/`, for
+publishing as a hosted page. It differs in two ways. The SQL engine comes from a CDN (jsDelivr,
+with unpkg as a backup), pinned to sql.js 1.17.0 and checked against the hash of
+`vendor/sql-asm.js`. The fonts come from Google Fonts. That copy needs an internet connection;
+the copy in this folder does not.
+
 ## What is in it
 
 | Lessons | Group | Covers |
@@ -101,6 +109,12 @@ node tools/update-raptors.mjs
 ```
 
 The refresh script checks each box score against the final score before it writes anything.
+
+Build the hosted copy after any change:
+
+```bash
+node tools/build-artifact.js
+```
 
 ## Limits worth knowing
 

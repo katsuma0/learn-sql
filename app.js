@@ -716,7 +716,7 @@
   renderNav();
   renderProgress();
   if (typeof window.initSqlJs !== 'function') {
-    fail('The SQL engine file (vendor/sql-asm.js) is missing.');
+    fail('The SQL engine did not load. It is a separate file, so this is usually a dropped or blocked connection.');
   } else {
     window.initSqlJs().then(module => {
       SQL = module;
